@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Creates and configures the repositories. Safe to run again: it only sets what
-# is declared here. Needs `gh auth refresh -s workflow,admin:org`.
+# is declared here. Needs `gh auth refresh -h github.com -s workflow,admin:org`.
+# On a new repository: run it, push main, and run it again to protect main.
 #
 #   scripts/setup-org          show what it would do
 #   scripts/setup-org --apply  do it
@@ -37,7 +38,10 @@ for repo in .github database api mobile web; do
 
   check=Listo
   [ "$repo" = .github ] && check='security / Secretos'
-  if ! gh api "repos/$ORG/$repo/rulesets" --jq '.[].name' 2>/dev/null | grep -qx main; then
+  # The rules refuse direct pushes, the first one included, so they wait for it.
+  if ! gh api "repos/$ORG/$repo/branches/main" --silent 2>/dev/null; then
+    echo "$repo: push main, then run this again to protect it"
+  elif ! gh api "repos/$ORG/$repo/rulesets" --jq '.[].name' 2>/dev/null | grep -qx main; then
     # No approval is required while one person maintains this: they could not
     # approve their own pull request. Raise it with the second maintainer.
     api -X POST "repos/$ORG/$repo/rulesets" --input - <<JSON
