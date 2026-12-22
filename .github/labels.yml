@@ -1,0 +1,7 @@
+- { name: "tipo: error", color: "B5141B", description: "Algo no funciona como debería" }
+- { name: "tipo: mejora", color: "1C4396", description: "Algo nuevo o mejor" }
+- { name: "tipo: datos", color: "7A5800", description: "Una línea, parada o tarifa está mal" }
+- { name: "tipo: mantenimiento", color: "5C6670", description: "Dependencias, CI, limpieza" }
+- { name: "prioridad: alta", color: "D93F0B", description: "Deja a alguien sin viajar o expone datos" }
+- { name: "contrato", color: "5319E7", description: "Cambia lo que otro repositorio usa" }
+- { name: "accesibilidad", color: "0E8A16", description: "Lectores de pantalla, contraste, tamaño" }

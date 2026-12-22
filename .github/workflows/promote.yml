@@ -1,0 +1,102 @@
+# Moves an image that already exists to an environment. Nothing is built here:
+# what reaches prod is, byte for byte, what dev ran.
+#
+# The tag of the environment (`dev`, `prod`) is what a server pulls. If the
+# environment has the secret DEPLOY_HOOK_URL, it is called so the server pulls now.
+name: Promover (reutilizable)
+
+on:
+  workflow_call:
+    inputs:
+      image: { type: string, required: true, description: "ghcr.io/…, sin etiqueta" }
+      version: { type: string, required: true, description: "sha-1a2b3c4" }
+      environment: { type: string, required: true, description: "dev o prod" }
+      requires: { type: string, default: "", description: "Entorno que debe haberla servido antes" }
+    secrets:
+      # Set it on the environment; the caller does not pass it.
+      DEPLOY_HOOK_URL: { required: false }
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validar ${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+      deployments: read
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ${{ inputs.image }}
+      VERSION: ${{ inputs.version }}
+      REQUIRES: ${{ inputs.requires }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: La versión existe
+        id: image
+        run: |
+          [[ "$VERSION" =~ ^sha-[0-9a-f]{7}$ ]] || { echo "::error::Usa sha- y 7 caracteres: sha-1a2b3c4"; exit 1; }
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: La construyó este repositorio
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY"
+      - name: Ya pasó por el entorno anterior
+        if: inputs.requires != ''
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/${VERSION#sha-}" --jq .sha)
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=$REQUIRES&sha=$sha" --jq '.[0].id // empty')
+          [ -n "$id" ] || { echo "::error::$VERSION nunca se desplegó en $REQUIRES"; exit 1; }
+          state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '[.[].state] | any(. == "success" or . == "inactive")')
+          [ "$state" = true ] || { echo "::error::$VERSION falló en $REQUIRES"; exit 1; }
+
+  deploy:
+    name: Desplegar en ${{ inputs.environment }}
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Here GitHub stops and asks the reviewers of the environment.
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: deploy-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      packages: write
+    env:
+      IMAGE: ${{ inputs.image }}
+      DIGEST: ${{ needs.validate.outputs.digest }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Etiquetar
+        run: docker buildx imagetools create -t "$IMAGE:$ENVIRONMENT" "$IMAGE@$DIGEST"
+      - name: Avisar al servidor
+        if: env.DEPLOY_HOOK_URL != ''
+        run: curl -fsS --retry 3 -X POST "$DEPLOY_HOOK_URL" -o /dev/null
+      - name: Responde
+        if: env.DEPLOY_HOOK_URL != '' && vars.PUBLIC_URL != ''
+        run: curl -fsS --retry 30 --retry-delay 5 --retry-all-errors "$PUBLIC_URL/health/ready"
+      - name: Resumen
+        run: |
+          {
+            echo "### \`$ENVIRONMENT\` → \`$DIGEST\`"
+            [ -n "$DEPLOY_HOOK_URL" ] || echo "Imagen etiquetada. Este entorno todavía no tiene servidor (falta \`DEPLOY_HOOK_URL\`)."
+          } >> "$GITHUB_STEP_SUMMARY"

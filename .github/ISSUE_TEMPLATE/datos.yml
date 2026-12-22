@@ -1,0 +1,16 @@
+name: Una ruta, parada o tarifa está mal
+description: Lo que ves en la calle no es lo que dice la app
+labels: ["tipo: datos"]
+body:
+  - type: input
+    id: line
+    attributes: { label: Línea o parada, placeholder: "Bus 031 Marín – Carcelén" }
+    validations: { required: true }
+  - type: textarea
+    id: real
+    attributes: { label: Cómo es en realidad }
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes: { label: Cómo lo sabes, placeholder: "La tomo a diario / un enlace oficial" }
+    validations: { required: true }

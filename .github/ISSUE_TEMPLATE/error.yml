@@ -1,0 +1,15 @@
+name: Algo no funciona
+description: Un error en la app, la web o la API
+labels: ["tipo: error"]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: Qué pasó y qué esperabas }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Cómo repetirlo }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Versión y dispositivo, placeholder: "0.2.0, Pixel 8, Android 16" }

@@ -1,0 +1,22 @@
+name: Etiquetas (reutilizable)
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+    paths: [.github/labels.yml]
+
+permissions: {}
+
+jobs:
+  sync:
+    name: Etiquetas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { issues: write }
+    concurrency: { group: "labels-${{ github.repository }}" }
+    steps:
+      - uses: EndBug/label-sync@52074158190acb45f3077f9099fea818aa43f97a # v2.3.3
+        with:
+          config-file: https://raw.githubusercontent.com/MueveteUIO/.github/main/.github/labels.yml
+          token: ${{ github.token }}

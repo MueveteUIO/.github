@@ -1,0 +1,11 @@
+name: Una mejora
+description: Qué le falta a MuéveteUIO
+labels: ["tipo: mejora"]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Qué problema resuelve y a quién }
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes: { label: Cuándo estaría terminado }
