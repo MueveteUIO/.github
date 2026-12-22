@@ -35,6 +35,7 @@ Secretos y variables, por entorno:
 | --- | --- | --- |
 | `api`, `web` | `DEPLOY_HOOK_URL` (secreto) | Webhook del proveedor. Sin él, solo se etiqueta la imagen. |
 | `api`, `web` | `PUBLIC_URL` (variable) | Se comprueba después de desplegar. |
+| `web` | `SITE_URL` (variable del repositorio) | Dirección pública del sitio, para los enlaces canónicos. |
 | `database` | `DATABASE_URL` (secreto) | Conexión con permiso para migrar. |
 | `mobile` | `DEV_API_URL` (variable del repositorio) | API que usa el APK de desarrollo. Vacía, la app funciona sola. |
 | `mobile` | `API_URL` (variable de `prod`) | API que usa la versión publicada. |
