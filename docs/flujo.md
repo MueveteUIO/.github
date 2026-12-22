@@ -36,3 +36,10 @@ Secretos y variables, por entorno:
 | `api`, `web` | `DEPLOY_HOOK_URL` (secreto) | Webhook del proveedor. Sin él, solo se etiqueta la imagen. |
 | `api`, `web` | `PUBLIC_URL` (variable) | Se comprueba después de desplegar. |
 | `database` | `DATABASE_URL` (secreto) | Conexión con permiso para migrar. |
+| `mobile` | `DEV_API_URL` (variable del repositorio) | API que usa el APK de desarrollo. Vacía, la app funciona sola. |
+| `mobile` | `API_URL` (variable de `prod`) | API que usa la versión publicada. |
+| `mobile` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (secretos de `prod`) | Firma de la app. |
+
+La app no se «despliega»: cada cambio en `main` deja un APK de desarrollo en la
+ejecución del CI, y una etiqueta `v1.2.0` construye la versión firmada, previa
+aprobación, y la deja en un *release*. Subirla a Google Play se hace a mano.

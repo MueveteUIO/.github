@@ -56,9 +56,26 @@ JSON
   for environment in dev prod; do
     reviewers='[]'
     [ $environment = prod ] && reviewers="[{\"type\": \"User\", \"id\": $owner_id}]"
+    # The app is published from a tag, the rest from main.
+    policy='{"protected_branches": true, "custom_branch_policies": false}'
+    [ "$repo-$environment" = mobile-prod ] &&
+      policy='{"protected_branches": false, "custom_branch_policies": true}'
     api -X PUT "repos/$ORG/$repo/environments/$environment" --input - <<JSON
-{"reviewers": $reviewers,
- "deployment_branch_policy": {"protected_branches": true, "custom_branch_policies": false}}
+{"reviewers": $reviewers, "deployment_branch_policy": $policy}
 JSON
   done
+
+  if [ "$repo" = mobile ]; then
+    policies="repos/$ORG/mobile/environments/prod/deployment-branch-policies"
+    gh api "$policies" --jq '.branch_policies[].name' 2>/dev/null | grep -qx 'v\*' ||
+      api -X POST "$policies" -f name='v*' -f type=tag
+    # A published version is not moved or deleted.
+    if ! gh api "repos/$ORG/mobile/rulesets" --jq '.[].name' 2>/dev/null | grep -qx versiones; then
+      api -X POST "repos/$ORG/mobile/rulesets" --input - <<'JSON'
+{"name": "versiones", "target": "tag", "enforcement": "active",
+ "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+ "rules": [{"type": "deletion"}, {"type": "update"}]}
+JSON
+    fi
+  fi
 done
